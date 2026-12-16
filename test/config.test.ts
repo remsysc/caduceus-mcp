@@ -53,6 +53,11 @@ describe("loadConfig overrides", () => {
     assert.equal(config.dataDir, path.resolve(home));
   });
 
+  test("expands Windows backslash tilde paths", () => {
+    const config = loadConfig({ CADUCEUS_DATA_DIR: "~\\caduceus-data" });
+    assert.equal(config.dataDir, path.join(home, "caduceus-data"));
+  });
+
   test("normalizes trailing slashes on the ollama url", () => {
     const config = loadConfig({ CADUCEUS_OLLAMA_URL: "http://localhost:11434///" });
     assert.equal(config.ollamaUrl, "http://localhost:11434");
