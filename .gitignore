@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# Internal planning, PRD, and business documents
+PLAN.md
+PRD.md
+SPEC.md
+ROADMAP.md
+BUSINESS*.md
+PITCH*.md
+PRICING*.md
+GTM*.md
+STRATEGY*.md
+*.plan.md
+*.prd.md
+docs/internal/
+docs/business/
+docs/prd/
+docs/plans/
+.plans/
