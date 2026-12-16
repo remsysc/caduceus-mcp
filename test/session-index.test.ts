@@ -52,15 +52,13 @@ after(() => {
 describe("migrations", () => {
   test("applies pending migrations once per database", () => {
     const db = new DatabaseSync(":memory:");
-    assert.deepEqual(runMigrations(db, MIGRATIONS_DIR), [
-      "001_sessions.sql",
-      "003_embeddings.sql",
-    ]);
+    const expected = ["001_sessions.sql", "002_skill_usage.sql", "003_embeddings.sql"];
+    assert.deepEqual(runMigrations(db, MIGRATIONS_DIR), expected);
     assert.deepEqual(runMigrations(db, MIGRATIONS_DIR), []);
-    const rows = db.prepare("SELECT version FROM schema_migrations").all();
+    const rows = db.prepare("SELECT version FROM schema_migrations ORDER BY version ASC").all();
     assert.deepEqual(
       rows.map((row) => String(row["version"])),
-      ["001_sessions.sql", "003_embeddings.sql"],
+      expected,
     );
     db.close();
   });
@@ -77,7 +75,7 @@ describe("migrations", () => {
     const second = openDatabase(dbPath);
     assert.equal(
       Number(second.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get()?.["count"]),
-      2,
+      3,
     );
     assert.deepEqual(runMigrations(second, MIGRATIONS_DIR), []);
     second.close();
