@@ -567,13 +567,16 @@ describe("mcp server resources", () => {
 });
 
 describe("cli", () => {
-  test("parseCliArgs resolves every flag", () => {
+  test("parseCliArgs resolves every top-level form", () => {
     assert.deepEqual(parseCliArgs([]), { kind: "serve" });
     assert.deepEqual(parseCliArgs(["--version"]), { kind: "version" });
     assert.deepEqual(parseCliArgs(["-v"]), { kind: "version" });
-    assert.deepEqual(parseCliArgs(["--help"]), { kind: "help" });
-    assert.deepEqual(parseCliArgs(["-h"]), { kind: "help" });
-    assert.deepEqual(parseCliArgs(["--bogus"]), { kind: "unknown", flag: "--bogus" });
+    assert.deepEqual(parseCliArgs(["--help"]), { kind: "help", topic: "root" });
+    assert.deepEqual(parseCliArgs(["-h"]), { kind: "help", topic: "root" });
+    assert.deepEqual(parseCliArgs(["help"]), { kind: "help", topic: "root" });
+    assert.deepEqual(parseCliArgs(["help", "setup"]), { kind: "help", topic: "setup" });
+    const unknown = parseCliArgs(["--bogus"]);
+    assert.equal(unknown.kind, "error");
   });
 
   test("runCli prints the package version without reading config", async () => {
@@ -585,24 +588,25 @@ describe("cli", () => {
     assert.equal(result.stderr, "");
   });
 
-  test("runCli prints help text", async () => {
+  test("runCli prints root help text", async () => {
     const result = await capture(() => runCli(["--help"]));
     assert.equal(result.code, 0);
     assert.equal(result.stdout, formatHelpText(readPackageVersion()));
     assert.match(result.stdout, /Usage:/);
-    assert.match(result.stdout, /memory_read/);
-    assert.match(result.stdout, /CADUCEUS_DATA_DIR/);
+    assert.match(result.stdout, /setup/);
+    assert.match(result.stdout, /doctor/);
   });
 
-  test("runCli rejects unknown flags", async () => {
+  test("runCli rejects unknown flags with an actionable hint", async () => {
     const result = await capture(() => runCli(["--nope"]));
     assert.equal(result.code, 1);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /Unknown option: --nope/);
+    assert.match(result.stderr, /caduceus-mcp --help/);
   });
 
-  test("formatHelpText lists all five tools", () => {
-    const text = formatHelpText("9.9.9");
+  test("formatHelpText lists all five tools in serve help", () => {
+    const text = formatHelpText("9.9.9", "serve");
     for (const tool of [
       "memory_read",
       "memory_mutate",
@@ -612,6 +616,7 @@ describe("cli", () => {
     ]) {
       assert.match(text, new RegExp(tool));
     }
+    assert.match(text, /CADUCEUS_DATA_DIR/);
   });
 });
 
@@ -623,8 +628,8 @@ describe("config boundary", () => {
       CADUCEUS_OLLAMA_URL: "http://127.0.0.1:11434",
       CADUCEUS_EMBED_MODEL: "qwen3-embedding:0.6b",
     });
-    assert.equal(config.dataDir, "/tmp/caduceus-data");
-    assert.equal(config.skillsDir, "/tmp/caduceus-skills");
+    assert.equal(config.dataDir, path.resolve("/tmp/caduceus-data"));
+    assert.equal(config.skillsDir, path.resolve("/tmp/caduceus-skills"));
     assert.equal(config.embedModel, "qwen3-embedding:0.6b");
   });
 });

@@ -37,7 +37,7 @@ function resolveDir(raw: string | undefined, fallback: string, name: string): st
   let expanded = trimmed;
   if (expanded === "~") {
     expanded = os.homedir();
-  } else if (expanded.startsWith("~/")) {
+  } else if (expanded.startsWith("~/") || expanded.startsWith("~\\")) {
     expanded = path.join(os.homedir(), expanded.slice(2));
   }
   return path.resolve(expanded);
