@@ -1,0 +1,35 @@
+{
+  "name": "caduceus-mcp",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Local MCP server for bounded curated memory, SQLite FTS5 and hybrid session search, and procedural skill management.",
+  "bin": {
+    "caduceus-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/remsysc/caduceus-mcp.git"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "@types/node": "^26.6.12"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node -e \"import('node:fs').then(fs=>{if(fs.existsSync('src/storage/migrations')){fs.cpSync('src/storage/migrations','dist/storage/migrations',{recursive:true});}})\"",
+    "test": "node --test \"test/*.test.ts\""
+  }
+}
