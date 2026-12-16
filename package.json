@@ -1,6 +1,6 @@
 {
   "name": "caduceus-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "description": "Local MCP server for bounded curated memory, SQLite FTS5 and hybrid session search, and procedural skill management.",
