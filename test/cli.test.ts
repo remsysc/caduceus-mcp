@@ -652,6 +652,7 @@ describe("client configuration", () => {
 
   test("startup rules snippet names the durable memory tools", () => {
     assert.match(STARTUP_RULES_SNIPPET, /memory_read/);
+    assert.match(STARTUP_RULES_SNIPPET, /repository or workspace folder name/);
     assert.match(STARTUP_RULES_SNIPPET, /session_search/);
     assert.match(STARTUP_RULES_SNIPPET, /memory_mutate/);
   });

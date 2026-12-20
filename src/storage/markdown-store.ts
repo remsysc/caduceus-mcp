@@ -104,6 +104,56 @@ export class MarkdownMemoryStore {
     };
   }
 
+  async listProjectIds(): Promise<string[]> {
+    const projectsRoot = path.resolve(this.dataDir, "projects");
+    let entries: string[];
+    try {
+      entries = await fs.readdir(projectsRoot);
+    } catch (error) {
+      if (hasErrorCode(error, "ENOENT")) {
+        return [];
+      }
+      throw error;
+    }
+
+    const realProjectsRoot = await fs.realpath(projectsRoot);
+    const projectIds: string[] = [];
+
+    for (const name of entries) {
+      if (!validateProjectId(name)) {
+        continue;
+      }
+      const candidatePath = path.join(projectsRoot, name, "MEMORY.md");
+      let realTargetPath: string;
+      try {
+        realTargetPath = await fs.realpath(candidatePath);
+      } catch (error) {
+        if (hasErrorCode(error, "ENOENT") || hasErrorCode(error, "ENOTDIR")) {
+          continue;
+        }
+        throw error;
+      }
+      if (!realTargetPath.startsWith(`${realProjectsRoot}${path.sep}`)) {
+        continue;
+      }
+      let stats: Stats;
+      try {
+        stats = await fs.stat(realTargetPath);
+      } catch (error) {
+        if (hasErrorCode(error, "ENOENT") || hasErrorCode(error, "ENOTDIR")) {
+          continue;
+        }
+        throw error;
+      }
+      if (!stats.isFile()) {
+        continue;
+      }
+      projectIds.push(name);
+    }
+
+    return projectIds.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+  }
+
   async mutate(mutation: MemoryMutation): Promise<MemoryResult> {
     const charsLimit = resolveScopeCharLimit(mutation.scope, this.charLimits);
     let targetPath: string;

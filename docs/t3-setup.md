@@ -134,7 +134,7 @@ If Ollama is stopped, the model is missing, or a request times out, `session_sea
 Apply this snippet to your global agent instructions after reviewing the wording and tool names. You can also print it from the CLI with `caduceus-mcp setup --client t3 --print-rules --dry-run`.
 
 ```text
-Before starting work, call the caduceus-mcp tool memory_read with scope "all" and the current projectId. Treat the returned entries as durable user preferences and project facts. Before asking the user to repeat context, call session_search. Save only durable facts with memory_mutate. Do not store transient task detail.
+Before starting work, call the caduceus-mcp tool memory_read with scope "all" and the current projectId (the repository or workspace folder name, for example caduceus-mcp). Treat the returned entries as durable user preferences and project facts. Before asking the user to repeat context, call session_search. Save only durable facts with memory_mutate. Do not store transient task detail.
 ```
 
 The snippet assumes the server is registered under the name `caduceus-mcp`. Pass `--name <server-name>` during setup if you register it under a different key, and adjust the tool prefix accordingly.
