@@ -655,6 +655,7 @@ describe("client configuration", () => {
     assert.match(STARTUP_RULES_SNIPPET, /repository or workspace folder name/);
     assert.match(STARTUP_RULES_SNIPPET, /session_search/);
     assert.match(STARTUP_RULES_SNIPPET, /memory_mutate/);
+    assert.match(STARTUP_RULES_SNIPPET, /skill_manage/);
   });
 });
 

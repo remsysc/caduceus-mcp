@@ -108,6 +108,7 @@ export const skillManageInputShape = {
   newText: z.string().optional(),
   staleDays: z.number().int().min(1).optional(),
   usedAt: z.string().min(1).optional(),
+  recordUse: z.boolean().default(false),
 };
 
 export const skillManageInputSchema = z
