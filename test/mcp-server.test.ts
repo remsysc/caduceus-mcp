@@ -498,6 +498,73 @@ describe("mcp server tools", () => {
     }
   });
 
+  test("skill_manage read leaves usage unchanged by default and records when recordUse is true", async () => {
+    const harness = await startServer();
+    try {
+      await callTool(harness.client, "skill_manage", {
+        action: "create",
+        name: "tracked-skill",
+        content: skillContent("tracked-skill", "Tracked skill for read usage tests"),
+      });
+
+      const pureRead = await callTool(harness.client, "skill_manage", {
+        action: "read",
+        name: "tracked-skill",
+      });
+      assert.equal(pureRead.isError, false);
+      const pureSkill = pureRead.payload["skill"] as {
+        name: string;
+        useCount: number;
+        lastUsedAt: string | null;
+      };
+      assert.equal(pureSkill.name, "tracked-skill");
+      assert.equal(pureSkill.useCount, 0);
+      assert.equal(pureSkill.lastUsedAt, null);
+
+      const usedAt = "2026-03-01T12:00:00.000Z";
+      const recordedRead = await callTool(harness.client, "skill_manage", {
+        action: "read",
+        name: "tracked-skill",
+        recordUse: true,
+        usedAt,
+      });
+      assert.equal(recordedRead.isError, false);
+      const recordedSkill = recordedRead.payload["skill"] as {
+        name: string;
+        useCount: number;
+        lastUsedAt: string | null;
+      };
+      assert.equal(recordedSkill.name, "tracked-skill");
+      assert.equal(recordedSkill.useCount, 1);
+      assert.equal(recordedSkill.lastUsedAt, usedAt);
+
+      const listed = await callTool(harness.client, "skill_manage", { action: "list" });
+      assert.equal(listed.isError, false);
+      const skills = listed.payload["skills"] as {
+        name: string;
+        useCount: number;
+        lastUsedAt: string | null;
+      }[];
+      assert.equal(skills.length, 1);
+      assert.equal(skills[0]?.useCount, 1);
+      assert.equal(skills[0]?.lastUsedAt, usedAt);
+
+      const subsequentRead = await callTool(harness.client, "skill_manage", {
+        action: "read",
+        name: "tracked-skill",
+      });
+      assert.equal(subsequentRead.isError, false);
+      const subsequentSkill = subsequentRead.payload["skill"] as {
+        useCount: number;
+        lastUsedAt: string | null;
+      };
+      assert.equal(subsequentSkill.useCount, 1);
+      assert.equal(subsequentSkill.lastUsedAt, usedAt);
+    } finally {
+      await harness.close();
+    }
+  });
+
   test("skill_manage rejects path traversal and invalid input", async () => {
     const harness = await startServer();
     try {

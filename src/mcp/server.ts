@@ -298,7 +298,7 @@ export function createCaduceusServer(deps: CaduceusServerDeps): McpServer {
     {
       title: "Manage procedural skills",
       description:
-        "List, read, create, patch, delete, or record use of skills inside the configured skills directory. Supports stale skill discovery through staleDays.",
+        "List, read, create, patch, delete, or record use of skills inside the configured skills directory. Supports stale skill discovery through staleDays, and read accepts recordUse: true to record a use atomically.",
       inputSchema: skillManageInputShape,
     },
     async (args) => {
@@ -316,6 +316,14 @@ export function createCaduceusServer(deps: CaduceusServerDeps): McpServer {
         }
         if (input.action === "read") {
           const skill = await deps.skillStore.read(input.name ?? "");
+          if (input.recordUse) {
+            const usage = await deps.skillStore.recordUse(skill.name, input.usedAt);
+            return jsonResult({
+              ok: true,
+              action: "read",
+              skill: { ...skill, useCount: usage.useCount, lastUsedAt: usage.lastUsedAt },
+            });
+          }
           return jsonResult({ ok: true, action: "read", skill });
         }
         if (input.action === "create") {

@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { McpClientId, ServerLaunchMode } from "./args.ts";
 
 export const STARTUP_RULES_SNIPPET =
-  'Before starting work, call the caduceus-mcp tool memory_read with scope "all" and the current projectId (the repository or workspace folder name, for example caduceus-mcp). Treat the returned entries as durable user preferences and project facts. Before asking the user to repeat context, call session_search. Save only durable facts with memory_mutate. Do not store transient task detail.';
+  'Before starting work, call the caduceus-mcp tool memory_read with scope "all" and the current projectId (the repository or workspace folder name, for example caduceus-mcp). Treat the returned entries as durable user preferences and project facts. Before asking the user to repeat context, call session_search. Save only durable facts with memory_mutate. Do not store transient task detail. When applying a skill from the configured skills directory, call skill_manage with action "record_use" (or action "read" with recordUse: true).';
 
 export type McpServerEntry = {
   command: string;
