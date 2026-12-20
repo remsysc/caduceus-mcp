@@ -166,6 +166,7 @@ function doctorHelp(version: string): string {
     "  data_dir      Data directory exists, is a directory, and is readable and writable",
     "  memory_files  MEMORY.md and USER.md exist and stay within their character caps",
     "  database      memory.db opens in read-only mode and all migrations are applied",
+    "  sessions      messages table is readable and reports indexed session freshness",
     "  skills_dir    Skills directory is readable and skill folders contain SKILL.md",
     "  ollama        Ollama responds and serves the configured embedding model",
     "",

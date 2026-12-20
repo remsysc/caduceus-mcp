@@ -4,7 +4,7 @@ The curator is a scheduled T3 Code task that indexes recent threads and prunes m
 
 ## Configuration notes
 
-- Cadence: operator decision. A nightly run at local 02:00 is the suggested default. Pick a different time or an interval only after review.
+- Cadence: operator decision. Every 6 hours (`{"type": "interval", "everyMs": 21600000}`) is the suggested default. A `fixed_time` schedule at `02:00` misses runs when a laptop sleeps overnight.
 - Model: operator decision. Use a provider and model that can call MCP tools and read long threads.
 - Session mode: run in a fresh session with `"freshSession": true` and `"bindToCurrentThread": false` so each run starts clean and reports in its own thread.
 - Scope: the task only reads threads and writes memory and skills. It must not change git state, project files, or T3 settings.
@@ -15,8 +15,8 @@ Concrete `schedule_task` input:
 {
   "title": "Caduceus curator",
   "schedule": {
-    "type": "fixed_time",
-    "timeOfDay": "02:00"
+    "type": "interval",
+    "everyMs": 21600000
   },
   "freshSession": true,
   "bindToCurrentThread": false,
@@ -25,7 +25,7 @@ Concrete `schedule_task` input:
 }
 ```
 
-Replace `timeOfDay` with the approved cadence. For an interval schedule use `{ "type": "interval", "everyMs": 86400000 }` instead.
+Replace `everyMs` with the approved cadence. For a daily schedule use `{ "type": "fixed_time", "timeOfDay": "02:00" }` instead if the machine stays awake overnight.
 
 ## Step-by-step workflow
 

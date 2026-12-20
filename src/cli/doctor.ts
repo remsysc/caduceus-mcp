@@ -31,6 +31,7 @@ export type DoctorRuntimeDeps = {
   platform?: NodeJS.Platform;
   migrationsDir?: string;
   checkOllama?: (config: CaduceusConfig) => Promise<boolean>;
+  now?: () => Date;
   stdout?: (text: string) => void;
   stderr?: (text: string) => void;
 };
@@ -192,17 +193,23 @@ function checkMemoryFiles(config: CaduceusConfig): DoctorCheck {
   return { name: "memory_files", status: "ok", detail: details.join("; ") };
 }
 
-function checkDatabase(dbPath: string, migrationsDir: string): DoctorCheck {
+function checkDatabase(dbPath: string, migrationsDir: string, now: () => Date): DoctorCheck[] {
   if (!fs.existsSync(dbPath)) {
-    return {
+    return [{
       name: "database",
       status: "warn",
       detail: `${dbPath} does not exist`,
       fix: "caduceus-mcp setup",
-    };
+    }, {
+      name: "sessions",
+      status: "warn",
+      detail: "no session index (database does not exist)",
+      fix: "caduceus-mcp setup",
+    }];
   }
   const total = countMigrationFiles(migrationsDir);
   let applied = 0;
+  let sessions: DoctorCheck;
   let db: DatabaseSync | undefined;
   const snapshotDir = fs.mkdtempSync(path.join(os.tmpdir(), "caduceus-mcp-doctor-"));
   try {
@@ -216,14 +223,47 @@ function checkDatabase(dbPath: string, migrationsDir: string): DoctorCheck {
     const row = db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get();
     const value = row === undefined ? 0 : Number(row["count"]);
     applied = Number.isFinite(value) ? value : 0;
+    const sessionRow = db
+      .prepare(
+        "SELECT COUNT(DISTINCT thread_id) AS threads, COUNT(*) AS messages, MAX(created_at) AS latest FROM messages",
+      )
+      .get();
+    const threads = Number(sessionRow?.["threads"] ?? 0);
+    const messages = Number(sessionRow?.["messages"] ?? 0);
+    const latest = String(sessionRow?.["latest"] ?? "");
+    const parsedLatest = Date.parse(latest);
+    if (messages === 0) {
+      sessions = {
+        name: "sessions",
+        status: "warn",
+        detail: "0 threads, 0 messages indexed",
+        fix: "Ingest threads with session_ingest or configure the curator schedule.",
+      };
+    } else if (
+      Number.isFinite(parsedLatest) &&
+      now().getTime() - parsedLatest > 48 * 60 * 60 * 1000
+    ) {
+      sessions = {
+        name: "sessions",
+        status: "warn",
+        detail: `${threads} threads, ${messages} messages indexed; latest message ${latest} is older than 48h`,
+        fix: "Run session_ingest or check your scheduled curator task.",
+      };
+    } else {
+      sessions = {
+        name: "sessions",
+        status: "ok",
+        detail: `${threads} threads, ${messages} messages indexed; latest message ${latest}`,
+      };
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return {
+    return [{
       name: "database",
       status: "fail",
       detail: `${dbPath} cannot be read: ${message}`,
       fix: "Move the database aside or run caduceus-mcp setup on a fresh CADUCEUS_DATA_DIR.",
-    };
+    }, { name: "sessions", status: "fail", detail: `${dbPath} cannot be read: ${message}`, fix: "Move the database aside or run caduceus-mcp setup on a fresh CADUCEUS_DATA_DIR." }];
   } finally {
     if (db !== undefined) {
       try {
@@ -235,18 +275,18 @@ function checkDatabase(dbPath: string, migrationsDir: string): DoctorCheck {
     fs.rmSync(snapshotDir, { recursive: true, force: true });
   }
   if (applied < total) {
-    return {
+    return [{
       name: "database",
       status: "warn",
       detail: `${applied} of ${total} migrations applied to ${dbPath}`,
       fix: "caduceus-mcp setup",
-    };
+    }, sessions];
   }
-  return {
+  return [{
     name: "database",
     status: "ok",
     detail: `all ${total} migrations applied to ${dbPath}`,
-  };
+  }, sessions];
 }
 
 function checkSkillsDir(skillsDir: string, platform: NodeJS.Platform): DoctorCheck {
@@ -401,7 +441,7 @@ export async function runDoctor(
   });
   checks.push(checkDataDir(config.dataDir, platform));
   checks.push(checkMemoryFiles(config));
-  checks.push(checkDatabase(path.join(config.dataDir, "memory.db"), migrationsDir));
+  checks.push(...checkDatabase(path.join(config.dataDir, "memory.db"), migrationsDir, deps.now ?? (() => new Date())));
   checks.push(checkSkillsDir(config.skillsDir, platform));
   checks.push(await checkOllama(config, command.skipOllama, checker));
 

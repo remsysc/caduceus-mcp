@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, describe, test } from "node:test";
 
 import { readPackageVersion } from "../src/mcp/server.ts";
@@ -386,6 +387,7 @@ describe("formatHelpText", () => {
     assert.match(text, /data_dir/);
     assert.match(text, /memory_files/);
     assert.match(text, /database/);
+    assert.match(text, /sessions/);
     assert.match(text, /skills_dir/);
     assert.match(text, /ollama/);
     assert.match(text, /Exit codes:/);
@@ -1087,6 +1089,68 @@ describe("runDoctor", () => {
     assert.match(result.stdout, /caduceus-mcp doctor/);
     assert.match(result.stdout, /summary: \d+ ok, \d+ warn, 0 fail/);
     assert.match(result.stdout, /warn/);
+  });
+
+  test("warns when messages table is empty", async () => {
+    const workspace = makeWorkspace();
+    await captureSetup(setupCommand(["--client", "t3", "--skip-ollama"]), workspace);
+    const result = await captureDoctor(
+      doctorCommand(["--json", "--skip-ollama"]),
+      { env: workspace.env },
+    );
+    assert.equal(result.code, 0);
+    const checks = checksByName(parseJson(result.stdout));
+    const sessions = checks.get("sessions");
+    assert.equal(sessions?.["status"], "warn");
+    assert.equal(sessions?.["detail"], "0 threads, 0 messages indexed");
+  });
+
+  test("reports ok when messages are within 48h", async () => {
+    const workspace = makeWorkspace();
+    await captureSetup(setupCommand(["--client", "t3", "--skip-ollama"]), workspace);
+    const db = new DatabaseSync(path.join(workspace.dataDir, "memory.db"));
+    try {
+      db.prepare(
+        "INSERT INTO messages (thread_id, project_id, title, position, role, text, created_at, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run("t1", "p1", "Title", 0, "user", "hello", "2026-12-20T12:00:00.000Z", "sha1");
+      db.prepare(
+        "INSERT INTO messages (thread_id, project_id, title, position, role, text, created_at, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run("t2", "p1", "Title 2", 0, "assistant", "world", "2026-12-21T00:00:00.000Z", "sha2");
+    } finally {
+      db.close();
+    }
+    const result = await captureDoctor(
+      doctorCommand(["--json", "--skip-ollama"]),
+      { env: workspace.env, now: () => new Date("2026-12-21T12:00:00.000Z") },
+    );
+    assert.equal(result.code, 0);
+    const sessions = checksByName(parseJson(result.stdout)).get("sessions");
+    assert.equal(sessions?.["status"], "ok");
+    assert.equal(
+      sessions?.["detail"],
+      "2 threads, 2 messages indexed; latest message 2026-12-21T00:00:00.000Z",
+    );
+  });
+
+  test("warns when latest message is older than 48h", async () => {
+    const workspace = makeWorkspace();
+    await captureSetup(setupCommand(["--client", "t3", "--skip-ollama"]), workspace);
+    const db = new DatabaseSync(path.join(workspace.dataDir, "memory.db"));
+    try {
+      db.prepare(
+        "INSERT INTO messages (thread_id, project_id, title, position, role, text, created_at, content_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run("t1", "p1", "Old", 0, "user", "old message", "2026-12-18T11:59:59.000Z", "sha1");
+    } finally {
+      db.close();
+    }
+    const result = await captureDoctor(
+      doctorCommand(["--json", "--skip-ollama"]),
+      { env: workspace.env, now: () => new Date("2026-12-21T12:00:00.000Z") },
+    );
+    assert.equal(result.code, 0);
+    const sessions = checksByName(parseJson(result.stdout)).get("sessions");
+    assert.equal(sessions?.["status"], "warn");
+    assert.match(String(sessions?.["detail"]), /older than 48h/);
   });
 });
 
