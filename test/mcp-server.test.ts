@@ -564,6 +564,47 @@ describe("mcp server resources", () => {
       await harness.close();
     }
   });
+
+  test("resources/list discovers project memory entries", async () => {
+    const harness = await startServer();
+    try {
+      await callTool(harness.client, "memory_mutate", {
+        action: "add",
+        scope: "project-memory",
+        projectId: "zeta-repo",
+        text: "Zeta note.",
+      });
+      await callTool(harness.client, "memory_mutate", {
+        action: "add",
+        scope: "project-memory",
+        projectId: "alpha-repo",
+        text: "Alpha note.",
+      });
+
+      const { resources } = await harness.client.listResources();
+      const projectResources = resources.filter((resource) =>
+        resource.uri.startsWith("memory://project/"),
+      );
+      assert.deepEqual(projectResources, [
+        {
+          uri: "memory://project/alpha-repo/memory",
+          name: "project-memory:alpha-repo",
+          title: "Project memory (alpha-repo)",
+          description: "Bounded MEMORY.md for project alpha-repo.",
+          mimeType: "text/markdown",
+        },
+        {
+          uri: "memory://project/zeta-repo/memory",
+          name: "project-memory:zeta-repo",
+          title: "Project memory (zeta-repo)",
+          description: "Bounded MEMORY.md for project zeta-repo.",
+          mimeType: "text/markdown",
+        },
+      ]);
+    } finally {
+      await harness.close();
+    }
+  });
 });
 
 describe("cli", () => {

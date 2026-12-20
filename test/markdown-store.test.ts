@@ -246,6 +246,64 @@ describe("MarkdownMemoryStore project memory", () => {
   });
 });
 
+describe("MarkdownMemoryStore listProjectIds", () => {
+  test("returns an empty array when projects directory does not exist", async () => {
+    const dataDir = await makeTempDir();
+    const store = new MarkdownMemoryStore({ dataDir });
+    assert.deepEqual(await store.listProjectIds(), []);
+  });
+
+  test("returns valid project ids sorted lexicographically and skips dirs without MEMORY.md", async () => {
+    const dataDir = await makeTempDir();
+    const store = new MarkdownMemoryStore({ dataDir });
+    await store.mutate({
+      action: "add",
+      scope: { kind: "project-memory", projectId: "zeta-app" },
+      text: "zeta",
+    });
+    await store.mutate({
+      action: "add",
+      scope: { kind: "project-memory", projectId: "alpha-app" },
+      text: "alpha",
+    });
+    await fs.mkdir(path.join(dataDir, "projects", "empty-dir"), { recursive: true });
+    await fs.mkdir(path.join(dataDir, "projects", "dir-with-memory-dir", "MEMORY.md"), {
+      recursive: true,
+    });
+    await fs.writeFile(path.join(dataDir, "projects", "stray-file"), "ignored");
+    assert.deepEqual(await store.listProjectIds(), ["alpha-app", "zeta-app"]);
+  });
+
+  test("skips invalid entry names and symlinks escaping projects root", async () => {
+    const dataDir = await makeTempDir();
+    const outsideDir = await makeTempDir();
+    const store = new MarkdownMemoryStore({ dataDir });
+    const projectsRoot = path.join(dataDir, "projects");
+    await store.mutate({
+      action: "add",
+      scope: { kind: "project-memory", projectId: "valid-proj" },
+      text: "valid",
+    });
+
+    await fs.mkdir(path.join(projectsRoot, ".hidden"), { recursive: true });
+    await fs.writeFile(path.join(projectsRoot, ".hidden", "MEMORY.md"), "hidden");
+    await fs.mkdir(path.join(projectsRoot, "invalid name"), { recursive: true });
+    await fs.writeFile(path.join(projectsRoot, "invalid name", "MEMORY.md"), "invalid");
+
+    const outsideProject = path.join(outsideDir, "escaped-dir");
+    await fs.mkdir(outsideProject, { recursive: true });
+    await fs.writeFile(path.join(outsideProject, "MEMORY.md"), "escaped");
+    await fs.symlink(outsideProject, path.join(projectsRoot, "symlink-dir"));
+
+    const outsideFile = path.join(outsideDir, "outside-MEMORY.md");
+    await fs.writeFile(outsideFile, "escaped file");
+    await fs.mkdir(path.join(projectsRoot, "symlink-file"), { recursive: true });
+    await fs.symlink(outsideFile, path.join(projectsRoot, "symlink-file", "MEMORY.md"));
+
+    assert.deepEqual(await store.listProjectIds(), ["valid-proj"]);
+  });
+});
+
 describe("MarkdownMemoryStore optimistic concurrency", () => {
   test("succeeds when expectedSha256 matches the current digest", async () => {
     const dataDir = await makeTempDir();

@@ -378,7 +378,18 @@ export function createCaduceusServer(deps: CaduceusServerDeps): McpServer {
   );
 
   const projectMemoryTemplate = new ResourceTemplate("memory://project/{projectId}/memory", {
-    list: undefined,
+    list: async () => {
+      const projectIds = await deps.memoryStore.listProjectIds();
+      return {
+        resources: projectIds.map((projectId) => ({
+          uri: `memory://project/${projectId}/memory`,
+          name: `project-memory:${projectId}`,
+          title: `Project memory (${projectId})`,
+          description: `Bounded MEMORY.md for project ${projectId}.`,
+          mimeType: "text/markdown",
+        })),
+      };
+    },
   });
 
   server.registerResource(

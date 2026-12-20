@@ -144,7 +144,9 @@ See [docs/t3-setup.md](docs/t3-setup.md) for local builds, environment overrides
 | --- | --- |
 | `memory://global/memory` | Bounded global `MEMORY.md`. |
 | `memory://global/user` | Bounded global `USER.md`. |
-| `memory://project/{projectId}/memory` | Bounded per-project `MEMORY.md`. |
+| `memory://project/{projectId}/memory` | Bounded per-project `MEMORY.md` (supports resource listing). |
+
+Use the repository or workspace folder name (for example `caduceus-mcp`) as `projectId` across memory tools, session tools, and resource URIs.
 
 ## Optional Ollama setup
 
